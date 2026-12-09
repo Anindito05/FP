@@ -45,7 +45,7 @@ Frontend second terminal: `cd FYP-G6-CS2-FRONTEND && cp .env.example .env && npm
 
 ## Environment variables
 
-Existing variables cover auth, database, Ollama, CORS, retention, and help search. Phase 3 variables: `EMBED_MODEL` selects local embedding model (`hashing-n-gram-v1` is only a dependency-free demo); `INDEX_VERSION` and `INDEX_DIR` select on-disk index; `ALLOW_PEER_REVIEWED_NON_CLINICAL` defaults false; `RAM_BUDGET_MB`, `PAGE_SIZE`, `TOP_K`, and `MIN_SIMILARITY` control index search; `LEVEL_HIGH_THRESHOLD`, `LEVEL_CRITICAL_THRESHOLD`, `LEVEL_CONFIDENCE_THRESHOLD`, and `LEVEL_DECAY` configure calibrated level policy; `HYSTERESIS_TURNS`, `PREFETCH_NEIGHBOURS`, and `MOOD_SMOOTHING` set mood behavior. Tune thresholds only from an authorized held-out calibration split.
+Existing variables cover auth, database, Ollama, CORS, retention, and help search. Phase 3 variables: `EMBED_MODEL` defaults to `sentence-transformers/all-MiniLM-L6-v2`; hashing is test/demo-only; `INDEX_VERSION` and `INDEX_DIR` select on-disk index; `ALLOW_PEER_REVIEWED_NON_CLINICAL` defaults false; `RAM_BUDGET_MB`, `PAGE_SIZE`, `TOP_K`, and `MIN_SIMILARITY` control index search; `LEVEL_HIGH_THRESHOLD`, `LEVEL_CRITICAL_THRESHOLD`, `LEVEL_CONFIDENCE_THRESHOLD`, and `LEVEL_DECAY` configure calibrated level policy; `HYSTERESIS_TURNS`, `PREFETCH_NEIGHBOURS`, and `MOOD_SMOOTHING` set mood behavior. Tune thresholds only from an authorized held-out calibration split.
 
 Index artifacts under `models_store/index/<version>` are git-ignored and must be securely copied to deployment hosts. Never store user text or embeddings in index/log/audit tables. `/api/v1/health/ready` reports classifier mode, index, tiers, and cache/RAM metrics.
 

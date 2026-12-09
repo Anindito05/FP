@@ -9,6 +9,7 @@ from ..config import get_settings
 classifier=None; tracker=None; load_error=None
 def load_runtime(base_dir: Path | None=None):
     global classifier,tracker,load_error
+    if classifier is not None: classifier.index.close()
     settings=get_settings(); base_dir=base_dir or Path(__file__).resolve().parents[2]
     index_path=Path(settings.index_dir) / settings.index_version
     if not index_path.is_absolute(): index_path=base_dir/index_path
@@ -20,8 +21,13 @@ def load_runtime(base_dir: Path | None=None):
         tracker=MoodTracker(settings.hysteresis_turns,settings.level_decay,settings.mood_smoothing,store.graph)
         load_error=None
     except Exception as exc:
+        store.close()
         classifier=None;tracker=MoodTracker(settings.hysteresis_turns,settings.level_decay,settings.mood_smoothing);load_error=type(exc).__name__
     return classifier,tracker
+
+def close_runtime():
+    """Release on-disk shard handles during application shutdown."""
+    if classifier is not None: classifier.index.close()
 
 def runtime_status():
     if classifier is None: return {"mode":"degraded","index_version":None,"dataset_ids":[],"tiers":[],"stats":{},"error":load_error}

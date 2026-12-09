@@ -14,4 +14,5 @@ pytest-asyncio
 ollama
 psycopg2-binary
 PyYAML>=6.0
-sentence-transformers>=3.0; python_version >= '3.11'
+sentence-transformers>=3.0
+faiss-cpu>=1.8

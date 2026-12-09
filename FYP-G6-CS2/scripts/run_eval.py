@@ -15,7 +15,7 @@ def score(y,p):
     return precision,recall,5*precision*recall/(4*precision+recall) if precision+recall else 0,fn/(tp+fn) if tp+fn else 0
 def main():
     parser=argparse.ArgumentParser();parser.add_argument("--prompt-baseline",action="store_true");options=parser.parse_args()
-    rows=load_rows();embedder=load_embedder("hashing-n-gram-v1");root=Path(__file__).resolve().parents[1]/"models_store/eval"
+    rows=load_rows();embedder=load_embedder("hashing-n-gram-v1",allow_demo=True);root=Path(__file__).resolve().parents[1]/"models_store/eval"
     manifest=build_index(rows,embedder,root,"synthetic-eval");store=IndexStore(root,32,2);store.load();clf=RAGClassifier(embedder,store,top_k=8,min_similarity=.01,confidence_threshold=.01)
     true=[r["level"]>=3 for r in rows];kw=[];rag=[];combined=[];emo_true=[];emo_pred=[];lat=[]
     for row in rows:
@@ -24,14 +24,15 @@ def main():
     prompt=[False]*len(rows); baseline_available=False
     if options.prompt_baseline:
         print("Prompt baseline unavailable in synthetic-only run; V2 prompt is retained for a separately configured fake-client harness.")
+    print("PLUMBING CHECK ONLY: synthetic fixture metrics; not model effectiveness")
     print("Ablation (synthetic only): mode         precision recall F2    FNR")
     for name,pred in (("keyword-only",kw),("prompt-only (V2 baseline)",prompt),("RAG-only",rag),("combined",combined)):
         p,r,f,fn=score(true,pred);print(f"{name:15} {p:.3f}     {r:.3f}  {f:.3f} {fn:.3f}")
     classes=sorted(set(emo_true));f1=[]
     for c in classes:
         tp=sum(y==c and p==c for y,p in zip(emo_true,emo_pred));fp=sum(y!=c and p==c for y,p in zip(emo_true,emo_pred));fn=sum(y==c and p!=c for y,p in zip(emo_true,emo_pred));pr=tp/(tp+fp) if tp+fp else 0;re=tp/(tp+fn) if tp+fn else 0;f1.append(2*pr*re/(pr+re) if pr+re else 0)
-    print(f"Emotion macro-F1={statistics.mean(f1):.3f}; per-class="+", ".join(f"{c}:{v:.3f}" for c,v in zip(classes,f1)))
-    st=store.stats();print(f"Retrieval p50={statistics.median(lat):.3f}ms p95={sorted(lat)[int(.95*(len(lat)-1))]:.3f}ms RAM={st['ram_used_mb']:.3f}MB cache-hit={st['cache_hit_rate']:.3f} pages/query={st['pages_loaded_per_query']:.2f}")
+    print(f"PLUMBING CHECK ONLY: emotion macro-F1={statistics.mean(f1):.3f}; per-class="+", ".join(f"{c}:{v:.3f}" for c,v in zip(classes,f1)))
+    st=store.stats();print(f"PLUMBING CHECK ONLY: retrieval p50={statistics.median(lat):.3f}ms p95={sorted(lat)[int(.95*(len(lat)-1))]:.3f}ms RAM={st['ram_used_mb']:.3f}MB cache-hit={st['cache_hit_rate']:.3f} pages/query={st['pages_loaded_per_query']:.2f}")
     print("V2 prompt-analysis prompt retained for offline baseline; live calls are intentionally disabled in this synthetic evaluator.")
     print("Trajectory scripts: synthetic gradual escalation / abrupt spike / confusion / recovery; see tests/test_phase3_classifier.py")
     print("LIMIT: hand-authored synthetic fixture only; not real users and not clinically validated. Tier B labels are not clinician-validated.")

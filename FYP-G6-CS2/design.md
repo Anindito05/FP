@@ -14,4 +14,4 @@ The V2 analysis prompt stays in `app/ml/legacy_analysis.py` only for offline abl
 
 Encrypted messages remain the source for user-visible history. `message_analysis` stores only labels, score distributions, dataset item IDs, versions and classifier metadata. `mood_states` stores one compact label-only snapshot per user turn. Index files are versioned, float16 shards on disk with bounded paging/LRU and a small hot tier. Neon contains dataset and index metadata only. `get_context()` remains empty for next semester's reviewed wellness-knowledge RAG.
 
-Admin reviewers see risk events, label-only mood timelines, and system metrics. This semester's shipped fixture is synthetic and is excluded from reported real-data performance claims.
+Admin reviewers see risk events, label-only mood timelines, and system metrics. Every metric computed on the shipped synthetic fixture is labelled **PLUMBING CHECK ONLY** and excluded from real-data performance claims. Runtime embeddings default to MiniLM; hashing is test/demo-only.

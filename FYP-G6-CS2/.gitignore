@@ -3,4 +3,5 @@ __pycache__/
 models_store/
 data/raw/
 .venv/
+.venv-verify/
 CODEX_PROMPT.md

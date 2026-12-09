@@ -38,7 +38,9 @@ def main():
     version=args.version or settings.index_version
     output=Path(settings.index_dir)/version
     if not output.is_absolute(): output=root/output
-    emb=load_embedder(settings.embed_model)
+    # Synthetic fixtures may opt into deterministic hashing even when the
+    # production default is MiniLM; that choice is never used at runtime.
+    emb=load_embedder("hashing-n-gram-v1",allow_demo=True) if args.synthetic else load_embedder(settings.embed_model)
     built=build_index(rows,emb,output,version)
     print(f"Built {built['count']} labeled examples at {output}; datasets={','.join(built['dataset_ids'])}; tier={','.join(built['tiers'])}")
 if __name__=="__main__": main()

@@ -3,7 +3,7 @@ from collections import OrderedDict, defaultdict
 from dataclasses import dataclass
 import json, time
 from pathlib import Path
-import math, struct
+import math, struct, heapq
 
 def _dot(a,b): return sum(float(x)*float(y) for x,y in zip(a,b))
 def _norm(a): return math.sqrt(_dot(a,a))
@@ -34,6 +34,7 @@ class IndexStore:
         self.hot = {}; self.prototypes = {}; self.graph = {}; self.centroids = {}
         self.manifest = {}; self.latencies = []; self.pages_loaded = 0; self.cache_hits = 0
         self._metadata = {}
+        self._disk_vectors = {}
     @property
     def ready(self): return bool(self.manifest.get("count", 0))
     @property
@@ -41,12 +42,15 @@ class IndexStore:
     def load(self):
         path = self.root / "manifest.json"
         if not path.exists(): return False
+        for f in self._disk_vectors.values(): f.close()
+        self._disk_vectors.clear()
         self.manifest = json.loads(path.read_text(encoding="utf-8"))
         self.graph = json.loads((self.root / "neighbours.json").read_text(encoding="utf-8")) if (self.root / "neighbours.json").exists() else {}
         self.centroids = {k: _load_vectors(self.root / v)[0] for k,v in self.manifest.get("centroids", {}).items()}
         for key, meta_path in self.manifest.get("shards", {}).items():
             rows = json.loads((self.root / meta_path["metadata"]).read_text(encoding="utf-8"))
             self._metadata[key] = rows
+            self._disk_vectors[key] = open(self.root / meta_path["vectors"], "rb")
             if meta_path.get("hot"):
                 self.hot[key] = _load_vectors(self.root / meta_path["vectors"])
                 self.prototypes[key] = self.hot[key][:min(16, len(rows))]
@@ -56,8 +60,8 @@ class IndexStore:
         if cache_key in self.cache:
             self.cache_hits += 1; self.cache.move_to_end(cache_key); return self.cache[cache_key]
         info=self.manifest["shards"][key]; start=page*self.page_size; end=min(start+self.page_size,info["count"])
-        with open(self.root/info["vectors"],"rb") as f:
-            count,dimension=struct.unpack("<II",f.read(8));f.seek(8+start*dimension*2);raw=f.read((end-start)*dimension*2)
+        f=self._disk_vectors[key]
+        f.seek(0);count,dimension=struct.unpack("<II",f.read(8));f.seek(8+start*dimension*2);raw=f.read((end-start)*dimension*2)
         values=struct.unpack("<"+"e"*((end-start)*dimension),raw) if raw else ()
         data=[list(values[i*dimension:(i+1)*dimension]) for i in range(end-start)]; size=sum(len(x)*4 for x in data)
         while self.cache and self.cache_bytes+size>self.ram_budget:
@@ -69,7 +73,7 @@ class IndexStore:
         start=time.perf_counter()
         if not self.ready: return []
         classes=list(candidate_classes or self.manifest.get("shards",{}))
-        ranked=[]
+        ranked=[]; sequence=0; limit=max(1,int(top_k))
         for key in classes:
             info=self.manifest["shards"].get(key)
             if not info: continue
@@ -80,17 +84,25 @@ class IndexStore:
                     similarity=_dot(entry,vector)
                     if similarity>=min_similarity:
                         absolute=page*self.page_size+ix; row=self._metadata[key][absolute]
-                        ranked.append(Neighbor(float(similarity),row["dataset_id"],row["item_id"],row["emotion"],row.get("level"),row.get("intent")))
-        ranked.sort(key=lambda n:n.similarity,reverse=True)
-        self.latencies.append((time.perf_counter()-start)*1000); return ranked[:top_k]
+                        neighbor=Neighbor(float(similarity),row["dataset_id"],row["item_id"],row["emotion"],row.get("level"),row.get("intent"))
+                        candidate=(neighbor.similarity,sequence,neighbor);sequence+=1
+                        if len(ranked)<limit:heapq.heappush(ranked,candidate)
+                        elif candidate[0]>ranked[0][0]:heapq.heapreplace(ranked,candidate)
+        result=[item[2] for item in sorted(ranked,key=lambda item:item[0],reverse=True)]
+        self.latencies.append((time.perf_counter()-start)*1000); return result
     def prefetch(self, classes):
         for key in classes:
             if key in self.manifest.get("shards",{}) and key not in self.hot: self._page(key,0)
 
     def reload(self, root: Path | None=None):
         if root is not None: self.root=Path(root)
+        self.close()
         self.cache.clear();self.cache_bytes=0;self.hot.clear();self.prototypes.clear();self.centroids.clear();self._metadata.clear();self.manifest={}
         return self.load()
+    def close(self):
+        """Close open shard handles before replacing an index or removing its files."""
+        for f in self._disk_vectors.values(): f.close()
+        self._disk_vectors.clear()
     def stats(self):
         ordered=sorted(self.latencies)
         pct=lambda p: ordered[min(len(ordered)-1,int((len(ordered)-1)*p))] if ordered else 0

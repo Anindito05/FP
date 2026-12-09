@@ -17,6 +17,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await __import__('asyncio').to_thread(load_runtime)
     app.state.models_ready = True
     yield
+    from .ml.classification import close_runtime
+    close_runtime()
     await dispose_engine()
 
 async def health_live() -> dict:

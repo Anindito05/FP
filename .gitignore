@@ -14,3 +14,6 @@
 
 # Local model downloads
 **/models_store/
+
+/.kilo/
+/.pytest_cache/

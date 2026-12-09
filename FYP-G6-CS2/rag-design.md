@@ -6,7 +6,7 @@
 
 `app/ml/index_store.py` reads versioned float16 disk shards, centroids and an emotion-neighbour graph. Small classes load hot; large classes page from disk under an LRU RAM cap. Low confidence or rising level expands cold paging. Build with `python scripts/build_index.py --manifest data/datasets.yaml`; use `--synthetic` only for pipeline demos. Artifacts under `models_store/index/<version>` are ignored by git and must be copied to each deployment host. `INDEX_VERSION` selects the loaded version without code changes.
 
-The current hashing embedder makes tiny deterministic local fixtures possible without downloads. Configure `EMBED_MODEL` to a small English sentence-transformers MiniLM model for research use (Python 3.11+). Rebuild the entire index whenever the embed model changes.
+Runtime defaults to `sentence-transformers/all-MiniLM-L6-v2` (Python 3.11+). The hashing embedder is permitted only for tests and explicit synthetic plumbing builds. Rebuild the entire index whenever the embed model changes. Mark every synthetic metric **PLUMBING CHECK ONLY** in logs and reports.
 
 ## Next semester: wellness knowledge
 
@@ -15,3 +15,7 @@ Reuse the embedder interface and shard file format for reviewed, non-personal pu
 ## Evaluation limits
 
 The synthetic fixture verifies plumbing only. Real evaluations require permissioned datasets, held-out user/thread splits, per-tier reporting, calibration and clinical review; report “retrieval over clinician-annotated examples”, never “clinically validated classifier”.
+
+## Verification artifacts
+
+`tests/fixtures/synthetic_trajectories.jsonl` contains 45 authored multi-turn scripts (confusion, gradual rise, abrupt spike, recovery and benign-but-scary language). `scripts/eval_trajectories.py` reports false escalation and labeled-turn delay, all prefixed **PLUMBING CHECK ONLY**. The benign phrase “want to die laughing” triggers the conservative deterministic keyword net; do not infer a user false-positive rate from this fixture. `scripts/benchmark_index.py --count 50000` compares hot memory and paged retrieval over synthetic hashing vectors. Its timing, cache and memory values are workstation-specific engineering measurements only.

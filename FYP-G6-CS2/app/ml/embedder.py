@@ -26,6 +26,9 @@ class SentenceTransformerEmbedder:
     def encode(self, texts):
         return self.model.encode(texts, normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False).tolist()
 
-def load_embedder(model_name: str):
-    if model_name == "hashing-n-gram-v1": return HashingEmbedder()
+def load_embedder(model_name: str, *, allow_demo: bool = False):
+    if model_name == "hashing-n-gram-v1":
+        if not allow_demo:
+            raise ValueError("The hashing embedder is test/demo only; configure a sentence-transformers model")
+        return HashingEmbedder()
     return SentenceTransformerEmbedder(model_name)

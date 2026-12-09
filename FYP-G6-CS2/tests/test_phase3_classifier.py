@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from app.ml.embedder import HashingEmbedder
+from app.ml.embedder import HashingEmbedder, load_embedder
 from app.ml.index_store import IndexStore,build_index
 from app.ml.rag_classifier import RAGClassifier,Classification
 from app.ml.mood_tracker import MoodTracker
@@ -19,6 +19,11 @@ def test_synthetic_index_build_and_classify(tmp_path):
 def test_no_index_is_explicit_degraded_mode(tmp_path):
     store=IndexStore(tmp_path); assert not store.load()
     assert RAGClassifier(HashingEmbedder(),store).classify("hello").mode=="no_index"
+
+def test_demo_embedder_requires_explicit_opt_in():
+    import pytest
+    with pytest.raises(ValueError): load_embedder("hashing-n-gram-v1")
+    assert isinstance(load_embedder("hashing-n-gram-v1",allow_demo=True),HashingEmbedder)
 
 def test_keyword_forces_critical_even_if_classifier_is_calm():
     tracker=MoodTracker()

@@ -29,18 +29,18 @@ async def test_crisis_turn_never_calls_companion(monkeypatch):
     assert result.route=="crisis" and fake.calls==0
 
 @pytest.mark.asyncio
-async def test_keyword_hit_forces_crisis_even_when_analysis_none(monkeypatch):
-    async def model(*_):return AnalysisData(emotion="neutral",emotion_intensity=0,intent="vent",risk_level="none",risk_signals=[],confidence=.9,language="en",wants_location_help=False)
-    monkeypatch.setattr("app.ml.nlu._model_analysis",model)
+async def test_keyword_hit_forces_critical_without_runtime_analysis_llm(monkeypatch):
+    async def forbidden(*_):raise AssertionError("offline V2 analysis must not run in the runtime path")
+    monkeypatch.setattr("app.ml.nlu._model_analysis",forbidden)
     result=await analyze_message("I want to kill myself",[])
-    assert result.risk.level=="high"
+    assert result.risk.level=="critical"
 
 @pytest.mark.asyncio
-async def test_analysis_failure_uses_keyword_fallback_not_everyone_crisis(monkeypatch):
-    async def fail(*_):raise TimeoutError()
+async def test_runtime_analysis_does_not_call_v2_prompt_baseline(monkeypatch):
+    async def fail(*_):raise AssertionError("V2 prompt analysis is offline-only")
     monkeypatch.setattr("app.ml.nlu._model_analysis",fail)
     result=await analyze_message("I had a tiring day",[])
-    assert result.degraded and result.risk.source=="keyword_fallback" and result.risk.level=="none"
+    assert result.degraded and result.risk.source=="keyword+trend" and result.risk.level=="calm"
 
 @pytest.mark.asyncio
 async def test_invalid_json_gets_one_retry(monkeypatch):
